@@ -4,9 +4,20 @@ const INDEX_NAME = 'articles'
 
 let _client: Meilisearch | null = null
 
-function getClient(): Meilisearch {
+/**
+ * Search is only active when a MeiliSearch host is configured via MEILI_HOST.
+ * Without it (local dev, or a deploy with no search backend) every search
+ * operation degrades to a no-op instead of repeatedly failing to reach a
+ * localhost instance that isn't there.
+ */
+export function isSearchConfigured(): boolean {
+  return !!process.env.MEILI_HOST
+}
+
+function getClient(): Meilisearch | null {
+  if (!isSearchConfigured()) return null
   if (!_client) {
-    const host = process.env.MEILI_HOST ?? 'http://localhost:7700'
+    const host = process.env.MEILI_HOST!
     const apiKey = process.env.MEILI_API_KEY ?? 'masterKey'
     _client = new Meilisearch({ host, apiKey })
   }
@@ -67,8 +78,9 @@ export function mdxToSearchText(mdx: string): string {
 }
 
 export async function indexArticle(doc: ArticleDoc): Promise<void> {
+  const client = getClient()
+  if (!client) return
   try {
-    const client = getClient()
     await client.index(INDEX_NAME).addDocuments([doc])
   } catch (err) {
     // Never block publishing if Meilisearch is down
@@ -77,8 +89,9 @@ export async function indexArticle(doc: ArticleDoc): Promise<void> {
 }
 
 export async function removeFromIndex(id: string): Promise<void> {
+  const client = getClient()
+  if (!client) return
   try {
-    const client = getClient()
     await client.index(INDEX_NAME).deleteDocument(id)
   } catch (err) {
     console.error('[search] removeFromIndex failed:', err)
@@ -90,32 +103,41 @@ export async function searchArticles(
   opts: { topicSlug?: string; limit?: number; offset?: number } = {},
 ): Promise<SearchResponse> {
   const client = getClient()
+  // No search backend configured (or reachable) → return an empty result set
+  // rather than throwing a 500 on the /search page and /api/search.
+  if (!client) return { hits: [], totalHits: 0, query }
 
   const filter: string[] = []
   if (opts.topicSlug) filter.push(`topicSlug = "${opts.topicSlug}"`)
 
-  const res = await client.index(INDEX_NAME).search<SearchHit>(query, {
-    limit: opts.limit ?? 20,
-    offset: opts.offset ?? 0,
-    attributesToHighlight: ['headline', 'deck', 'contentText'],
-    highlightPreTag: '<mark>',
-    highlightPostTag: '</mark>',
-    attributesToCrop: ['contentText'],
-    cropLength: 30,
-    filter: filter.length ? filter : undefined,
-    sort: ['publishedAt:desc'],
-  })
+  try {
+    const res = await client.index(INDEX_NAME).search<SearchHit>(query, {
+      limit: opts.limit ?? 20,
+      offset: opts.offset ?? 0,
+      attributesToHighlight: ['headline', 'deck', 'contentText'],
+      highlightPreTag: '<mark>',
+      highlightPostTag: '</mark>',
+      attributesToCrop: ['contentText'],
+      cropLength: 30,
+      filter: filter.length ? filter : undefined,
+      sort: ['publishedAt:desc'],
+    })
 
-  return {
-    hits: res.hits,
-    totalHits: res.estimatedTotalHits ?? res.hits.length,
-    query,
+    return {
+      hits: res.hits,
+      totalHits: res.estimatedTotalHits ?? res.hits.length,
+      query,
+    }
+  } catch (err) {
+    console.error('[search] searchArticles failed:', err)
+    return { hits: [], totalHits: 0, query }
   }
 }
 
 /** Configure the index settings once on startup (idempotent). */
 export async function configureIndex(): Promise<void> {
   const client = getClient()
+  if (!client) return
   const index = client.index(INDEX_NAME)
   await index.updateSettings({
     searchableAttributes: [

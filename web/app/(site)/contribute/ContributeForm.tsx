@@ -39,13 +39,13 @@ export function ContributeForm({ userName, userEmail }: Props) {
   const [error, setError] = useState('')
 
   const wordCount = countWordsHtml(body)
-  const wordCountOk = wordCount >= 800 && wordCount <= 7000
+  const wordCountOk = wordCount >= 800 && wordCount <= 15000
   const canSubmit = headline.trim().length > 0 && deck.trim().length > 0 && body.trim().length > 0 && wordCountOk
 
   const wordCountColor =
     wordCount === 0   ? 'var(--ink-faint, #bbb)'
     : wordCount < 800  ? '#b45309'
-    : wordCount > 7000 ? '#b91c1c'
+    : wordCount > 15000 ? '#b91c1c'
     : '#15803d'
 
   async function handleSubmit(e: React.FormEvent) {
@@ -166,7 +166,7 @@ export function ContributeForm({ userName, userEmail }: Props) {
             Article <span className="contribute-req">*</span>
           </label>
           <span className="contribute-wordcount" style={{ color: wordCountColor }}>
-            {wordCount === 0 ? '800–7,000 words required' : `${wordCount.toLocaleString()} words`}
+            {wordCount === 0 ? '800–15,000 words required' : `${wordCount.toLocaleString()} words`}
           </span>
         </div>
         <RichArticleEditor
@@ -177,7 +177,7 @@ export function ContributeForm({ userName, userEmail }: Props) {
           <p className="contribute-hint" style={{ color: wordCountColor }}>
             {wordCount < 800
               ? `${800 - wordCount} more words needed.`
-              : `${wordCount - 7000} words over the 7,000-word limit.`}
+              : `${wordCount - 15000} words over the 15,000-word limit.`}
           </p>
         )}
       </div>

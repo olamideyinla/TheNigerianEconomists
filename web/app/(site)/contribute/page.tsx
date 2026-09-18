@@ -40,7 +40,7 @@ export default async function ContributePage() {
         <div className="contribute-guideline-col">
           <h2 className="contribute-guide-head">Requirements</h2>
           <ul className="contribute-list">
-            <li>800–5,000 words (data briefs may be shorter)</li>
+            <li>800–15,000 words (data briefs may be shorter)</li>
             <li>At least 5 numbered citations, e.g. [1], [2]</li>
             <li>No undisclosed conflicts of interest</li>
             <li>Exclusive first publication rights — not published elsewhere</li>
